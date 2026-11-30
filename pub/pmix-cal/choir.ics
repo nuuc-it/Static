@@ -350,13 +350,13 @@ URL:https://northlakeuu.org/pmix
 LOCATION:308 4th Ave South\, Kirkland\, WA 98033
 END:VEVENT
 BEGIN:VEVENT
-UID:2026-12-04-all-day-choir-setup-risers-on-stage@practicemix
-DTSTAMP:20261127T130202Z
-SEQUENCE:4
-LAST-MODIFIED:20261127T130202Z
-DTSTART;VALUE=DATE:20261204
-DTEND;VALUE=DATE:20261205
-SUMMARY:Choir: Setup Risers on stage
+UID:2026-12-04-timed-choir-setup-risers-on-stage-3pm@practicemix
+DTSTAMP:20261129T202732Z
+SEQUENCE:0
+LAST-MODIFIED:20261129T202732Z
+DTSTART:20261204T230000Z
+DTEND:20261205T013000Z
+SUMMARY:Choir: Setup Risers on stage 3pm
 DESCRIPTION:Choir Schedule: Fall 2026\nChoir documents:\n- Choir availabili
  ty Fall 2026: https://docs.google.com/spreadsheets/d/1UdL7LwqjhDvAPSLiWmvk
  oOX3t27GKsfD8vhEJpn9Gj8/edit?usp=drivesdk\n- Choir Schedule: Fall 2026: 
