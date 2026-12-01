@@ -2354,10 +2354,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { createCl
  * first paint, and fetching a file to find out where to fetch files from is the round trip this
  * whole migration exists to remove.
  */
-var STATIC_BUILD_VERSION_ = "1.8.9";
+var STATIC_BUILD_VERSION_ = "1.8.10";
 var STATIC_ENV_LABEL_ = "PRODUCTION";
 var STATIC_WEBAPP_URL_ = "https://script.google.com/macros/s/AKfycbwPcnwln3A1KI0V9T9FWLxA-s5FLDQY9xmr9CXc_HPA_8oS9lXvXrhRnEmlCU0PB0QK/exec";
-var STATIC_BUILD_DATE_ = "2026-11-27T04:10:49.421Z";
+var STATIC_BUILD_DATE_ = "2026-12-01T16:01:29.270Z";
 // Optional sign-in (bd atc-dfr): the NUUC-Dispatch /exec URL for this env, and the assertion audience
 // (practicemix-test on TEST, practicemix on PROD). Both null = unbuilt, sign-in disabled.
 var STATIC_DISPATCH_URL_ = "https://script.google.com/macros/s/AKfycbz-YsKzVeoehCr05zF4kF_wbKuTAhMm1RU1KSXK-W6UOKt9zg1zVTUi_TKKYnpkhSR-/exec";
@@ -4678,6 +4678,28 @@ const AudioEngine = (() => {
   }
 
   /**
+   * iOS unlock (atc-wx2i): call synchronously inside a real gesture (the Pitch Pipe open click). Creates the
+   * context, starts resume() in the gesture, plays a one-sample silent buffer, then waits for the resume but
+   * never longer than opts.timeoutMs (default 1500) so it cannot hang the UI. Resolves true when running.
+   */
+  async function unlock(opts) {
+    const timeoutMs = opts && typeof opts.timeoutMs === 'number' ? opts.timeoutMs : 1500;
+    init();
+    const ctx = audioContext;
+    if (!ctx) return false;
+    let settled = null;
+    try { if (ctx.state !== 'running') settled = ctx.resume().catch(function () {}); } catch (e) { /* ignore */ }
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (e) { /* ignore */ }
+    if (settled) await Promise.race([settled, new Promise(function (r) { setTimeout(r, timeoutMs); })]);
+    return ctx.state === 'running';
+  }
+
+  /**
    * Starts playback from the specified time.
    * @param {number} fromTime - Start time in seconds (default 0)
    */
@@ -5431,6 +5453,7 @@ const AudioEngine = (() => {
     },
     /** Read-only: the shared AudioContext (null before init). The Pitch Pipe tone engine plays on it (atc-9vp3.5). */
     getContext: () => audioContext,
+    unlock,
     getUnstretchedTrackIds,
     ensureStretched,
     getStretchedChannels,
@@ -6478,8 +6501,25 @@ var pmixNotation = (function () {
       if (voice === v) voice = null;
     }
     function nowOf(ctx) { return typeof ctx.currentTime === 'number' ? ctx.currentTime : 0; }
+    function report(info) { if (typeof o.onStart === 'function') { try { o.onStart(info); } catch (e) { /* telemetry never blocks a press */ } } }
+    /** Starts ctx.resume() (rejections swallowed); with report, onStart gets {state, after, resumeMs} when it settles or after 2 s. */
+    function kickResume(ctx, withReport) {
+      var before = ctx.state, t0 = Date.now(), done = false;
+      function fin() { if (done) return; done = true; if (withReport !== false) report({ state: String(before), after: String(ctx.state), resumeMs: Date.now() - t0 }); }
+      try {
+        var r = typeof ctx.resume === 'function' ? ctx.resume() : null;
+        if (r && typeof r.then === 'function') r.then(fin, fin); else fin();
+        setTimeout(fin, 2000); // iOS may never settle resume() outside a gesture
+      } catch (e) { fin(); }
+    }
 
     return {
+      /** Retry the iOS unlock from a gesture (pointerup / click): resumes a context that is still not running. */
+      unlock: function () {
+        var ctx;
+        try { ctx = typeof o.getContext === 'function' ? o.getContext() : null; } catch (e) { return; }
+        if (ctx && ctx.state !== 'running') kickResume(ctx, false);
+      },
       start: function (midi) {
         if (dead || !isInt(midi)) return null;
         var ctx;
@@ -6487,10 +6527,12 @@ var pmixNotation = (function () {
         if (!ctx || typeof ctx.createOscillator !== 'function') return null;
         try {
           if (voice) release(voice, nowOf(ctx));
-          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-            var r = ctx.resume(); // not awaited (atc-tty9.16): a suspended context sounds as soon as it resumes
-            if (r && typeof r.catch === 'function') r.catch(function () {});
+          if (ctx.state !== 'running') {
+            // atc-wx2i: a suspended or interrupted (iOS) clock must not get an oscillator; every queued voice would fire at once on a later resume.
+            kickResume(ctx);
+            return null;
           }
+          report({ state: 'running', after: 'running', resumeMs: 0 });
           var t = nowOf(ctx);
           var osc = ctx.createOscillator();
           var env = ctx.createGain();
@@ -6616,7 +6658,7 @@ var pmixNotation = (function () {
     if (!container || typeof container.querySelector !== 'function' || typeof o.getContext !== 'function') return null;
     var st = notationPanelState(o);
     var handlers = { notePress: [], noteRelease: [] };
-    var tone = createToneEngine({ getContext: o.getContext, a4: st.a4, timbre: o.timbre });
+    var tone = createToneEngine({ getContext: o.getContext, a4: st.a4, timbre: o.timbre, onStart: o.onToneStart });
     var voice = null;
     var dead = false;
     container.innerHTML = '<div class="nt-panel" style="display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px"><div class="nt-controls" style="display:contents"></div><div class="nt-view" style="grid-column:2;grid-row:2;min-width:0"></div>' +
@@ -6646,6 +6688,7 @@ var pmixNotation = (function () {
       emit('notePress', { id: id, midi: r.midi, pitch: r.pitch, name: r.pitch, spoken: r.spoken, freq: r.freq });
     }
     function release(id) {
+      tone.unlock(); // atc-wx2i: pointerup is an iOS unlock gesture; retry so the next press sounds
       tone.stop(voice);
       voice = null;
       if (view) view.setOn(null);
@@ -6776,9 +6819,11 @@ function initPitchPipe_() {
     storePart(part);
     presses = 0;
     openedAt = Date.now();
+    try { AudioEngine.unlock().catch(function () {}); } catch (e) { /* atc-wx2i: the open click is the iOS unlock gesture; never blocks opening */ }
     panel = pmixNotation.createNotesPanel(body, {
       part: part,
-      getContext: function () { AudioEngine.init(); return AudioEngine.getContext(); }, // inside the press: creates and resumes the context
+      getContext: function () { AudioEngine.init(); return AudioEngine.getContext(); }, // inside the press: creates the context; start() never sounds on a non-running one
+      onToneStart: function (i) { try { logActivity_('pipePress', { state: i.state, after: i.after, resumeMs: i.resumeMs }); } catch (e) { /* logging never blocks */ } },
     });
     if (!panel) return;
     panel.on('notePress', function () { presses++; });
@@ -12458,7 +12503,7 @@ function scoreDiffText(n) { return n + (n === 1 ? ' difference' : ' differences'
 <script>
 /** atc-rlep.1 J1c: the ONE table of score-panel visibility. Element id -> predicate (s, d): s = the raw state object, d = values derived from it.
  *  scoreVisibility(s) returns the ids shown; the panel's single apply step sets `hidden` on every id here and nowhere else (a unit test scans for strays).
- *  s: ready, open, mode ('play'|'layout'|'sync'), editor, signed, readOnly, playing, hasT, ribbon, selected, kind, timed, pop, offsetMode, toast,
+ *  s: ready, open, mode ('play'|'layout'|'sync'), editor, signed, readOnly, playing, hasT, ribbon, ribbonView (the ribbon is the view: no pages to turn), selected, kind, timed, pop, offsetMode, toast,
  *  brokenJumps, misplaced, boxAll, nudge, pinned, saveState ('none'|'saved'|'unsaved'|'queued'), diffs, hasShared, revertable, stale, saving, msg. */
 var SCORE_UI = {
   // headers
@@ -12466,9 +12511,9 @@ var SCORE_UI = {
   'score-edit-done': function (s, d) { return d.edit; },
   'score-subswitch': function (s, d) { return d.edit; },
   'score-title': function (s, d) { return !d.edit; },
-  'score-page-up': function (s, d) { return !d.edit; },
-  'score-page-label': function (s, d) { return !d.edit; },
-  'score-page-down': function (s, d) { return !d.edit; },
+  'score-page-up': function (s, d) { return !d.edit && !s.ribbonView; },
+  'score-page-label': function (s, d) { return !d.edit && !s.ribbonView; },
+  'score-page-down': function (s, d) { return !d.edit && !s.ribbonView; },
   'score-zoom-out': function (s, d) { return !d.edit; },
   'score-zoom-label': function (s, d) { return !d.edit; },
   'score-zoom-in': function (s, d) { return !d.edit; },
@@ -14081,7 +14126,7 @@ function initScorePanel_() {
     var m = selMark(), sv = S.saveUi || { st: 'none', n: 0, hasShared: false, revertable: false, stale: false };
     return {
       ready: isReady(), open: isOpen(), mode: S.edit ? S.sub : 'play', editor: isEditor(), signed: isSignedIn_(), readOnly: !!S.readOnly,
-      playing: isPlayingNow(), hasT: scoreTimed(playMarks()).length > 0, hasMarks: S.marks.some(function (k) { return k && k.kind === 'mark'; }), ribbon: !!S.ribbon,
+      playing: isPlayingNow(), hasT: scoreTimed(playMarks()).length > 0, hasMarks: S.marks.some(function (k) { return k && k.kind === 'mark'; }), ribbon: !!S.ribbon, ribbonView: !!ribbonActive(),
       selected: !!m, jumpDir: !!m && m.kind === 'jump' ? scoreJumpDir(S.marks, m) : null, hasEnding: !!m && m.kind === 'jump' && !!scoreEndingOf(S.marks, m), pick: !!S.pick, passes: !!m && m.kind !== 'jump' && m.kind !== 'eol' && m.kind !== 'note' ? passChoices(m.id).length : 0, kind: m ? (m.kind || 'mark') : '', timed: !!m && typeof m.t === 'number', pop: !!S.pop, hasNote: !!m && !!m.note, passJump: !!m && m.kind === 'jump' && typeof m.t !== 'number' && scoreJumpPass_(m) > 0 && scoreJumpDir(S.marks, m) === 'fwd',
       offsetMode: !!S.offsetMode, toast: !!S.toast, brokenJumps: jumpWarnNow() ? 1 : 0, fieldMsg: !!$('score-field-msg').textContent, misplaced: !!misplacedText(), boxAll: !!S.boxAll, nudge: syncOn() && !!nudgeTarget(), pinned: !!pinMark(), fixWin: !!S.fixShown, fixEst: !!S.fixEstShown,
       saveState: sv.st, diffs: sv.n, linkNote: !!sv.link, hasShared: sv.hasShared, revertable: sv.revertable, stale: sv.stale, saving: !!S.saving, msg: S.saveMsg || ''
