@@ -230,7 +230,7 @@
   table.results-table th { background: var(--surface-secondary); text-align: left; }
   table.results-table td.center { text-align: center; }
 </style>
-<link rel="stylesheet" href="themes/northlake.css?v=0.2.1.1">
+<link rel="stylesheet" href="themes/northlake.css?v=0.2.4.1">
 <script>
   // Light/dark preference (docs/nuuc-ui-design.md §4, §14), for a theme module that opts in by
   // declaring --app-shell: 1 on <html> (themes/northlake.css). Every other module leaves this a
@@ -715,11 +715,11 @@
 <script>
   // Stamped by tools/build-static-pages.js per env — see that file's header. Left null here so
   // this source file also runs unbuilt (local/manual testing with ?webapp= — see resolveWebappUrl_).
-  var STATIC_BUILD_VERSION_ = "0.2.1.1";
+  var STATIC_BUILD_VERSION_ = "0.2.4.1";
   var STATIC_WEBAPP_URL_ = "https://script.google.com/macros/s/AKfycbzKpwFfgRqHx1v3A0pvVAbUNAMab_A8rqOf0jqgRP5DPTmNNPU6_qelWHMG1QPkXbhP/exec";
   var STATIC_DEV_CONTACT_ = "stuart.donaldson@gmail.com";
   // {url, clientId, aud} for NUUC-Dispatch sign-in, from gas-project.json envs.<env>.dispatch
-  // (tools/static-pages.js). null (PROD, or an unbuilt page) or any empty field = sign-in off.
+  // (tools/static-pages.js). null (F3, or an unbuilt page) or any empty field = sign-in off.
   var STATIC_DISPATCH_ = {"url":"https://script.google.com/macros/s/AKfycbwmoOPRDThQWDzMPU5H-6aVzvnprYbIL8yjbhLX3wBbi89ZY7cRLc2_yoYUK1H8LcX3/exec","clientId":"657771271619-8ebgf03k3rp872vlib3ibsktl9sk4ig1.apps.googleusercontent.com","aud":"rcballot-test"};
 
   var params = new URLSearchParams(window.location.search);
@@ -751,7 +751,8 @@
   // ======================================================================
   var DISPATCH_ = (STATIC_DISPATCH_ && STATIC_DISPATCH_.url && STATIC_DISPATCH_.clientId && STATIC_DISPATCH_.aud)
     ? STATIC_DISPATCH_ : null;
-  // SIT and PROD share one origin (f3go30.github.io), so storage is scoped to this build's audience.
+  // SIT and NUUC share one origin (nuuc-it.github.io; gas-project.json staticHosts), so storage is
+  // scoped to this build's audience. F3 (f3go30.github.io) has no sign-in. See docs/sign-in.md.
   var AUTH_KEY_ = 'rcvAuth.v1:' + (DISPATCH_ ? DISPATCH_.aud : '');
   var AUTH_RENEW_SKEW_ = 300;
   // email comes from Dispatch's verified response; name/picture are decoded from the GIS
@@ -895,7 +896,7 @@
     return '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">' + SHELL_ICONS_[name] + '</svg>';
   }
   /** rcballot-7uy: on a theme that opts into the app shell (northlake) the button's emoji becomes a
-      Lucide SVG; every other theme (f3, PROD) keeps its emoji text untouched. */
+      Lucide SVG; every other theme (f3) keeps its emoji text untouched. */
   function shellIconize_(el, name) {
     if (!APP_SHELL_) return;
     el.textContent = '';
