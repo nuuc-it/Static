@@ -40,13 +40,14 @@ URL:https://northlakeuu.org/pmix
 LOCATION:308 4th Ave South\, Kirkland\, WA 98033
 END:VEVENT
 BEGIN:VEVENT
-UID:2027-01-10-all-day-choir-jan-10-choir-rehearsals-resume@practicemix
-DTSTAMP:20261220T010711Z
-SEQUENCE:1
-LAST-MODIFIED:20261220T010711Z
+UID:2027-01-10-all-day-choir-jan-10-popup-choir-choir-rehearsals-resume@pra
+ cticemix
+DTSTAMP:20261230T032304Z
+SEQUENCE:0
+LAST-MODIFIED:20261230T032304Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
-SUMMARY:Choir: Jan 10 - Choir rehearsals resume
+SUMMARY:Choir: Jan 10 - Popup choir? Choir rehearsals resume
 DESCRIPTION:January (optional)\nChoir Schedule: Winter/Spring 2027\nChoir d
  ocuments:\n- Choir availability: Winter/Spring 2027: https://docs.google.c
  om/spreadsheets/d/1riCyhSOseCzgQ9G-JDLZJLuj5sUo-a2d1aQvecaGNpE/edit?usp=dr
@@ -70,13 +71,14 @@ URL:https://northlakeuu.org/pmix
 LOCATION:308 4th Ave South\, Kirkland\, WA 98033
 END:VEVENT
 BEGIN:VEVENT
-UID:2027-01-17-rehearse-choir-jan-17-popup-choir-rehearse@practicemix
-DTSTAMP:20261220T010711Z
-SEQUENCE:1
-LAST-MODIFIED:20261220T010711Z
+UID:2027-01-17-rehearse-choir-jan-17-guest-musician-in-the-service-rehea@pr
+ acticemix
+DTSTAMP:20261230T032304Z
+SEQUENCE:0
+LAST-MODIFIED:20261230T032304Z
 DTSTART:20270117T201500Z
 DTEND:20270117T214500Z
-SUMMARY:Choir: Jan 17 - Popup choir?\, Rehearse
+SUMMARY:Choir: Jan 17 - Guest musician in the service\, Rehearse
 DESCRIPTION:January (optional)\nChoir Schedule: Winter/Spring 2027\nChoir d
  ocuments:\n- Choir availability: Winter/Spring 2027: https://docs.google.c
  om/spreadsheets/d/1riCyhSOseCzgQ9G-JDLZJLuj5sUo-a2d1aQvecaGNpE/edit?usp=dr
